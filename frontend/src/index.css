@@ -1,0 +1,312 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 0 0% 2%;
+        --foreground: 36 14% 93%;
+        --card: 0 0% 4%;
+        --card-foreground: 36 14% 93%;
+        --popover: 0 0% 4%;
+        --popover-foreground: 36 14% 93%;
+        --primary: 40 55% 58%;
+        --primary-foreground: 0 0% 2%;
+        --secondary: 0 0% 7%;
+        --secondary-foreground: 36 14% 93%;
+        --muted: 0 0% 7%;
+        --muted-foreground: 36 5% 42%;
+        --accent: 40 55% 58%;
+        --accent-foreground: 0 0% 2%;
+        --destructive: 0 84% 60%;
+        --destructive-foreground: 36 14% 93%;
+        --border: 0 0% 12%;
+        --input: 0 0% 12%;
+        --ring: 40 55% 58%;
+        --radius: 0.625rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    html {
+        scroll-behavior: smooth;
+    }
+    body {
+        margin: 0;
+        @apply bg-obsidian text-zenwhite;
+        font-family: "Inter", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    ::selection {
+        background: rgba(212, 168, 83, 0.3);
+        color: #f0ede8;
+    }
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: #050505;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #2a2a2a;
+        border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #d4a853;
+    }
+}
+
+@layer components {
+    /* ── Page container ───────────────────────────────────────────── */
+    .page-container {
+        padding-left: 10vw;
+        padding-right: 10vw;
+    }
+    @media (max-width: 768px) {
+        .page-container {
+            padding-left: 20px;
+            padding-right: 20px;
+        }
+    }
+
+    /* ── Glass-morphism card ──────────────────────────────────────── */
+    .glass-card {
+        background: rgba(10, 10, 10, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 12px;
+        backdrop-filter: blur(12px);
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+        transition:
+            border-color 0.3s ease,
+            box-shadow 0.3s ease,
+            transform 0.3s ease;
+    }
+    .glass-card:hover {
+        border-color: rgba(212, 168, 83, 0.15);
+        box-shadow: 0 8px 40px rgba(212, 168, 83, 0.08);
+        transform: translateY(-2px);
+    }
+
+    /* ── Inputs ───────────────────────────────────────────────────── */
+    .glass-input {
+        background: #111111;
+        border: 1px solid #1e1e1e;
+        border-radius: 8px;
+        padding: 12px 16px;
+        color: #f0ede8;
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        transition:
+            border-color 0.3s ease,
+            box-shadow 0.3s ease;
+        outline: none;
+        width: 100%;
+    }
+    .glass-input::placeholder {
+        color: #6b6863;
+    }
+    .glass-input:focus {
+        border-color: #d4a853;
+        box-shadow: 0 0 0 2px rgba(212, 168, 83, 0.1);
+    }
+
+    /* ── Buttons ──────────────────────────────────────────────────── */
+    .btn-amber {
+        background: linear-gradient(
+            135deg,
+            #d4a853 0%,
+            #e8c878 50%,
+            #d4a853 100%
+        );
+        background-size: 200% 100%;
+        color: #050505;
+        border-radius: 9999px;
+        padding: 12px 32px;
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        box-shadow: 0 4px 16px rgba(212, 168, 83, 0.25);
+        transition:
+            box-shadow 0.2s ease,
+            transform 0.2s ease,
+            background-position 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        border: none;
+    }
+    .btn-amber:hover {
+        box-shadow: 0 6px 24px rgba(212, 168, 83, 0.35);
+        transform: scale(1.02);
+        background-position: 100% 0;
+    }
+    .btn-amber:active {
+        transform: scale(0.98);
+    }
+    .btn-amber:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .btn-amber-secondary {
+        background: transparent;
+        border: 1px solid #d4a853;
+        color: #d4a853;
+        border-radius: 9999px;
+        padding: 12px 32px;
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    .btn-amber-secondary:hover {
+        background: rgba(212, 168, 83, 0.1);
+    }
+
+    .btn-ghost {
+        background: transparent;
+        border: none;
+        color: #f0ede8;
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.05em;
+        padding: 8px 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        position: relative;
+        transition: color 0.3s ease;
+    }
+    .btn-ghost::after {
+        content: "";
+        position: absolute;
+        bottom: 4px;
+        left: 0;
+        width: 0;
+        height: 1px;
+        background: #d4a853;
+        transition: width 0.3s ease;
+    }
+    .btn-ghost:hover {
+        color: #d4a853;
+    }
+    .btn-ghost:hover::after {
+        width: 100%;
+    }
+
+    /* ── Typography helpers ───────────────────────────────────────── */
+    .eyebrow {
+        font-family: "Inter", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #d4a853;
+    }
+    .label-text {
+        font-family: "Inter", sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    /* ── Visual flourishes ────────────────────────────────────────── */
+    .title-shimmer {
+        background: linear-gradient(
+            90deg,
+            #f0ede8 0%,
+            #f0ede8 40%,
+            #d4a853 50%,
+            #f0ede8 60%,
+            #f0ede8 100%
+        );
+        background-size: 200% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: shimmer-sweep 5s linear infinite;
+    }
+
+    .glow-orb {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(
+            circle,
+            rgba(212, 168, 83, 0.15) 0%,
+            transparent 70%
+        );
+        pointer-events: none;
+        animation: orb-drift 20s ease-in-out infinite alternate;
+    }
+
+    .shimmer-divider {
+        position: relative;
+        width: 100%;
+        height: 1px;
+        overflow: hidden;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(232, 200, 120, 0.08),
+            transparent
+        );
+    }
+    .shimmer-divider::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(232, 200, 120, 0.15),
+            transparent
+        );
+        background-size: 200% 100%;
+        animation: shimmer-sweep 3s linear infinite;
+    }
+
+    /* ── Scrollbar hide ───────────────────────────────────────────── */
+    .hide-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@layer utilities {
+    .bg-gradient-dark {
+        background: linear-gradient(180deg, #050505 0%, #0a0a0a 100%);
+    }
+    .bg-gradient-gold {
+        background: linear-gradient(
+            135deg,
+            #d4a853 0%,
+            #e8c878 50%,
+            #d4a853 100%
+        );
+    }
+    .text-balance {
+        text-wrap: balance;
+    }
+}

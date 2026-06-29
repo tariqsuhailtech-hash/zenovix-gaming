@@ -1,0 +1,75 @@
+{
+  "summary": "First-pass full-stack regression on Zenovix Core Platform. Backend: 22/23 pytest cases pass against the public preview URL. Brute-force lockout is off-by-one (locks on 7th attempt, not 6th per spec). Frontend: Home, public catalogue, auth (register/login), protected routes, admin RBAC (positive+negative), forgot-password, dashboard/wallet/profile/notifications pages, audit log all functionally work. CRITICAL UI bug: the top Navigation continues to show 'Sign In / Get Started' even after a successful login/register because `useAuth().user` in <Navigation/> stays null while the rest of the app (Dashboard, ProtectedRoute) sees the user correctly — indicating a context/provider subscription or stale-state issue.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/auth/login",
+        "issue": "Brute-force lockout off-by-one. _is_locked checks count<5 BEFORE incrementing, so the 6th failing attempt is still allowed (count=5 < 5 is False) and only the 7th attempt is locked. Spec says '5 failed logins = 15 min lockout for (ip,email)'. Fix: change `if doc.get('count', 0) < MAX_FAILED` to `<= MAX_FAILED-1` AFTER recording the failed attempt, or evaluate locking using `>= MAX_FAILED` then attempt. Concretely: check lock AFTER _record_failed, or invert ordering."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Navigation.jsx",
+        "issue": "After successful register/login the top nav STILL renders the 'Sign In' link and 'Get Started' button instead of the user-menu (data-testid=nav-user-menu), wallet pill, VIP pill, and admin link. Repro: register a fresh user or log in as admin → dashboard shows correct 'Hello, <username>' content but nav has Sign In/Get Started. ProtectedRoute and Dashboard see the user fine, so AuthContext's user is populated — but <Navigation/>'s `useAuth().user` evaluates to null. Likely root causes: (a) two AuthProvider instances mounted (one wrapping Navigation, one wrapping pages), or (b) Navigation imports a different AuthContext file due to a case-sensitive path/typo, or (c) Navigation is rendered outside the AuthProvider in App.js layout. Please verify <AuthProvider> wraps the Navigation in App.js and that there is only ONE provider instance.",
+        "selector": "nav[data-testid='primary-nav']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Notifications.jsx",
+        "issue": "Empty state element does not expose a stable identifier — no data-testid='notifications-empty' (or similar) was found. Functional behaviour (page loads, /api/notifications returns empty list) is correct.",
+        "selector": "[data-testid='notifications-empty']",
+        "priority": "LOW"
+      },
+      {
+        "component": "Profile.jsx",
+        "issue": "Profile save triggers correct PATCH /users/me (backend verified to persist full_name), but no on-page success affordance was visible to automation (no .success, role='status', or stable testid). Likely sonner toast — please add data-testid='profile-save-toast' or an aria-live region so the success message is queryable.",
+        "selector": "[data-testid='profile-save']",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Navigation auth-state sync",
+        "issue": "Login/Register cookies are set and /auth/me succeeds (Dashboard renders user), but Navigation never reflects authenticated state. Effectively breaks 'user shown in nav' (register) and 'User menu should appear in nav' (login) acceptance items.",
+        "affected_selectors": ["[data-testid='nav-user-menu']", "[data-testid='nav-wallet']", "[data-testid='nav-menu-admin']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_zenovix_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix <Navigation/> auth-state subscription (verify single AuthProvider wraps Navigation; confirm useAuth() returns same context instance).",
+    "Fix off-by-one in brute-force lockout in /app/backend/app/routes/auth.py (login should be rejected on the 6th attempt, not 7th).",
+    "Add data-testid='notifications-empty' and 'profile-save-toast' for stable UI verification."
+  ],
+  "critical_code_review_comments": [
+    "Backend lockout logic: order of `_is_locked` check vs `_record_failed` causes off-by-one (lock activates one attempt later than spec).",
+    "Backend /api/auth/refresh swallows all exceptions into 401 via blanket `except Exception` — masks real errors. Narrow to jwt.PyJWTError / InvalidId.",
+    "Wallet pill in Navigation hardcodes '$0.00' (line 94) — it does not read the real balance from /api/wallet. Once auth-state bug is fixed this becomes user-visible.",
+    "seed_admin: on first-time create, performs two find_one for admin (one for existence, one inside insert for _id) — minor inefficiency; could use insert_one return.value.inserted_id.",
+    "audit_today uses isoformat string comparison ($gte) — works because created_at is also iso8601; nonetheless storing created_at as a real datetime (BSON) would be safer.",
+    "CORS_ORIGINS=\"*\" in .env combined with allow_credentials=True is unsafe — FastAPI/Starlette will silently drop allow_credentials with origin='*'. Rely on FRONTEND_URL + allow_origin_regex; remove '*' from CORS_ORIGINS in production."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_zenovix_api.py (new)",
+    "/app/backend/tests/__init__.py (new, empty)"
+  ],
+  "success_rate": {"backend": "96% (22/23)", "frontend": "85% (auth-state nav bug)"},
+  "test_credentials": "Super admin: admin@zenovix.com / ZenovixAdmin2026! — seeded and verified.",
+  "seed_data_creation": "Test creates many TEST_<hex>@zenovix-test.com users via /api/auth/register; admin audit log shows them. Cleanup not implemented; safe because they are prefixed with TEST_.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test suite lives at /app/backend/tests/test_zenovix_api.py. Run with `pytest /app/backend/tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml`. The TestBruteForce case still fails until login-attempts lockout off-by-one is fixed. Frontend nav auth-state bug verified by: register or login -> visit /dashboard -> inspect <nav data-testid='primary-nav'> still contains 'Sign In' / data-testid='nav-cta-register'.",
+  "rca of the issue": {
+    "bug": "Navigation does not switch to authenticated UI",
+    "reproduction": "1) GET /register, submit a fresh form -> redirected to /dashboard 2) Dashboard renders 'Hello, <username>' (so AuthContext user IS set somewhere) 3) The <nav> shows Sign In + Get Started 4) /api/auth/me returns 200 with the user record via cookies (verified by backend tests).",
+    "likely_root_cause": "Navigation's useAuth() resolves to a different/empty context. Either: (a) <Navigation/> is rendered outside <AuthProvider> in App.js, OR (b) Two AuthProvider instances are mounted (the second resets state on every render), OR (c) Path alias '@/contexts/AuthContext' resolves to a different module copy than what AuthProvider uses, breaking React's context identity. Check App.js to ensure the JSX tree is <AuthProvider><BrowserRouter><Layout><Navigation/>...</Layout></BrowserRouter></AuthProvider> exactly once.",
+    "mitigation": "Audit App.js for the provider tree; log `console.log('AuthContext id', AuthContext)` in both Navigation and AuthProvider to assert the same object identity."
+  }
+}
