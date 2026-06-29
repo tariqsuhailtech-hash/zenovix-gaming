@@ -23,7 +23,8 @@ def _authenticate(token: str | None) -> dict | None:
 async def ws_endpoint(websocket: WebSocket, token: str | None = Query(default=None)):
     payload = _authenticate(token) or _authenticate(websocket.cookies.get("zen_access"))
     if not payload:
-        await websocket.close(code=4401)
+        await websocket.accept()
+        await websocket.close(code=4401, reason="unauthenticated")
         return
 
     user_id = payload.get("sub")

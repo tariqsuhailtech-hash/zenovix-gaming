@@ -122,7 +122,9 @@ api_router.include_router(security_ext.router)
 api_router.include_router(payments.router)
 api_router.include_router(loyalty.router)
 api_router.include_router(admin_ext.router)
-# WebSocket (no /api prefix needed but kept consistent for ingress)
+# WebSocket — included under api_router so absolute path is /api/ws, which
+# the ingress correctly routes to the backend (CRA dev server only handles
+# /ws, never /api/*).
 api_router.include_router(ws.router)
 
 
