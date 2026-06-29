@@ -25,6 +25,10 @@ import AdminDashboard from "@/pages/admin/AdminDashboard";
 import AdminPlayers from "@/pages/admin/AdminPlayers";
 import AdminGames from "@/pages/admin/AdminGames";
 import AdminAudit from "@/pages/admin/AdminAudit";
+import AdminFlags from "@/pages/admin/AdminFlags";
+import AdminMaintenance from "@/pages/admin/AdminMaintenance";
+import AdminKyc from "@/pages/admin/AdminKyc";
+import Hub from "@/pages/Hub";
 
 import "@/App.css";
 
@@ -76,6 +80,14 @@ function App() {
                                 </ProtectedRoute>
                             }
                         />
+                        <Route
+                            path="/hub"
+                            element={
+                                <ProtectedRoute>
+                                    <Hub />
+                                </ProtectedRoute>
+                            }
+                        />
                     </Route>
 
                     {/* Auth routes (no layout) */}
@@ -96,6 +108,9 @@ function App() {
                         <Route path="players" element={<AdminPlayers />} />
                         <Route path="games" element={<AdminGames />} />
                         <Route path="audit" element={<AdminAudit />} />
+                        <Route path="kyc" element={<AdminKyc />} />
+                        <Route path="flags" element={<AdminFlags />} />
+                        <Route path="maintenance" element={<AdminMaintenance />} />
                     </Route>
                 </Routes>
             </BrowserRouter>

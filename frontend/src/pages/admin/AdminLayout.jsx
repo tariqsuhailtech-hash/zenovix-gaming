@@ -1,11 +1,14 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
-import { LayoutDashboard, Users, Gamepad2, Shield, ArrowLeft } from "lucide-react";
+import { LayoutDashboard, Users, Gamepad2, Shield, ArrowLeft, ShieldCheck, ToggleLeft, Hammer } from "lucide-react";
 
 const items = [
     { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
     { to: "/admin/players", label: "Players", icon: Users },
     { to: "/admin/games", label: "Games", icon: Gamepad2 },
+    { to: "/admin/kyc", label: "KYC Queue", icon: ShieldCheck },
     { to: "/admin/audit", label: "Audit Log", icon: Shield },
+    { to: "/admin/flags", label: "Feature Flags", icon: ToggleLeft },
+    { to: "/admin/maintenance", label: "Maintenance", icon: Hammer },
 ];
 
 export default function AdminLayout() {

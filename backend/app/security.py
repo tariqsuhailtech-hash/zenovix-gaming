@@ -85,8 +85,14 @@ def set_auth_cookies(response, access_token: str, refresh_token: str) -> None:
 
 
 def clear_auth_cookies(response) -> None:
-    response.delete_cookie(ACCESS_COOKIE, path="/")
-    response.delete_cookie(REFRESH_COOKIE, path="/")
+    for name in (ACCESS_COOKIE, REFRESH_COOKIE):
+        response.delete_cookie(
+            key=name,
+            path="/",
+            secure=True,
+            samesite="none",
+            httponly=True,
+        )
 
 
 # ---------------------------------------------------------------------------

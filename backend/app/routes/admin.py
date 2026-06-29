@@ -88,6 +88,9 @@ async def list_audit(
     admin: dict = Depends(require_admin),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
+    xf = request.headers.get("x-forwarded-for", "") if request else ""
+    ip = (xf.split(",")[0].strip() if xf else
+          (request.client.host if request and request.client else None))
     await db.audit_logs.insert_one(
         {
             "actor_id": admin["id"],
@@ -95,7 +98,7 @@ async def list_audit(
             "action": "admin.view_audit",
             "resource": "audit_log",
             "resource_id": None,
-            "ip": request.client.host if request and request.client else None,
+            "ip": ip,
             "user_agent": request.headers.get("user-agent") if request else None,
             "metadata": {},
             "created_at": datetime.now(timezone.utc).isoformat(),

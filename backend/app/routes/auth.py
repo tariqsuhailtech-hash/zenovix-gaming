@@ -65,6 +65,13 @@ async def _clear_attempts(db, identifier: str) -> None:
     await db.login_attempts.delete_one({"identifier": identifier})
 
 
+def _client_ip(request: Request) -> str:
+    xf = request.headers.get("x-forwarded-for", "")
+    if xf:
+        return xf.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def _public_user(doc: dict) -> dict:
     return {
         "id": str(doc["_id"]) if "_id" in doc else doc.get("id"),
@@ -134,7 +141,7 @@ async def register(
             "action": "user.register",
             "resource": "user",
             "resource_id": user_id,
-            "ip": request.client.host if request.client else None,
+            "ip": _client_ip(request),
             "user_agent": request.headers.get("user-agent"),
             "metadata": {},
             "created_at": now,
@@ -158,8 +165,10 @@ async def login(
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
     email = payload.email.lower()
-    ip = request.client.host if request.client else "unknown"
-    identifier = f"{ip}:{email}"
+    ip = _client_ip(request)
+    # Identifier is email-first so the lock survives multi-pod replicas and
+    # cannot be defeated by IP rotation. IP is still logged for audit/forensics.
+    identifier = email
 
     if await _is_locked(db, identifier):
         raise HTTPException(

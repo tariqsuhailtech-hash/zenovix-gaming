@@ -156,6 +156,13 @@ export default function Navigation() {
                                         <LayoutDashboard size={16} /> Dashboard
                                     </Link>
                                     <Link
+                                        to="/hub"
+                                        data-testid="nav-menu-hub"
+                                        className="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-zenwhite hover:bg-surface transition"
+                                    >
+                                        <Crown size={16} /> Player Hub
+                                    </Link>
+                                    <Link
                                         to="/profile"
                                         className="flex items-center gap-2 px-3 py-2 rounded-md text-sm text-zenwhite hover:bg-surface transition"
                                     >

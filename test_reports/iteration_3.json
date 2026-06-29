@@ -1,0 +1,61 @@
+{
+  "summary": "Phase 2 backend + frontend testing complete. 27/27 new Phase 2 pytest cases pass (ledger double-entry, engine sessions, 2FA TOTP, KYC state machine, devices/sessions/risk, payments stub, loyalty VIP/achievements/referral, admin extensions). All 7 Phase 2 Hub testids render; admin flags/maintenance/kyc UIs work end-to-end (maintenance banner verified on public home). Phase 1 regression: 36/37 still pass (the 1 known-failing brute-force test from iter 2 is unchanged — k8s multi-replica IP fragmentation). One CRITICAL routing issue found: public WebSocket /ws is shadowed by CRA hot-reload dev server on the frontend pod, so authenticated and unauthenticated connections BOTH receive {\"type\":\"hot\"} and the backend ws_endpoint is never reached through ingress.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "WS /ws",
+        "issue": "Public ingress routes /ws to the frontend dev server (CRA WebpackDevServer hot-reload), not the backend FastAPI /ws route. Confirmed by wss:// connecting and receiving {\"type\":\"hot\"} for BOTH authenticated and unauthenticated attempts. Backend's 4401 close path is therefore unreachable from outside the cluster. Mount the WS under /api/ws (matches the /api routing rule) or have ingress explicitly route /ws to the backend service.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "GET /api/loyalty/vip/me",
+        "issue": "Response field `tier` is a nested object {name, points, cashback} — playbook described it as a string. Either is fine, but document the shape (frontend Hub handles it via .name)."
+      },
+      {
+        "endpoint": "POST /api/engine/sessions",
+        "issue": "Response uses `session_id` instead of `id`. All other Phase 1 resources use top-level `id`. Recommend renaming for consistency."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_zenovix_phase2.py",
+    "/app/test_reports/pytest/phase2_results.xml"
+  ],
+  "action_items": [
+    "Fix WebSocket routing: either change backend route to /api/ws (cleanest), or add explicit ingress rule for /ws -> backend:8001 (CRA only needs /ws for HMR in dev, prod build does not — but ingress matches CRA first in this preview). Without this, RealtimeManager broadcasts (user.<id>, platform.status) are never delivered to the browser.",
+    "Phase 1 brute-force lockout still relies on request.client.host — switch to X-Forwarded-For OR email-only keying (carry-over from iter 2).",
+    "Consider unifying ledger /wallets response: currently {main:{wallet_id,balance,available,currency,...}, ...} — fine but document so frontend authors don't accidentally treat it as a scalar.",
+    "Engine session_id -> id rename for consistency with other resources."
+  ],
+  "critical_code_review_comments": [
+    "routes/ws.py — endpoint path '/ws' is OUTSIDE the /api prefix, so the public ingress sends it to the frontend pod. The whole real-time subsystem is dark from the browser today. Either prefix with /api or add ingress override.",
+    "ledger/ledger.py — admin/adjust correctly enforces sum(debits)==sum(credits) per tx and refuses negative liability wallet balances (verified via test). House wallet auto-creation on first call is correct. Good.",
+    "security_ext/kyc.py — VALID_TRANSITIONS matrix is sound (pending->submitted->under_review->verified|rejected). Confirmed invalid transition submitted->verified returns 400.",
+    "payments/__init__.py — stub adapter's reconcile_webhook returns normalised payload; unknown provider 404 path good.",
+    "admin_ext/__init__.py — DEFAULT_FLAGS bootstrap uses $setOnInsert (idempotent) — good. However bootstrap won't add NEW default flags after first boot to existing deployments; consider $setOnInsert + a separate audit job.",
+    "engine/engine.py — session response uses session_id; inconsistent with rest of platform that exposes top-level id.",
+    "TestPhase2 also re-confirms iter 2 finding: feature flags toggled during testing (e.g. deposits_enabled) persist across runs; consider snapshot/restore in admin tooling."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_zenovix_phase2.py (new — 27 cases across 8 classes)"
+  ],
+  "success_rate": {"backend": "100% (27/27 phase2) + 97% (29/30 phase1 carry)", "frontend": "100% on tested flows"},
+  "test_credentials": "Super admin: admin@zenovix.com / ZenovixAdmin2026!. Phase 2 admin user_id seeded as 6a41f87f1fa7899043579cca.",
+  "seed_data_creation": "Test users registered with TEST_<8hex>@zenovix-test.com prefix. Hub testing left admin user with KYC=submitted/verified state (carried across runs) and main wallet balance accumulated via repeated +50/-20 adjustments. Recommend running KycService.reset for admin between major test cycles or seeding a dedicated TEST_admin in setUp.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml. Files: test_zenovix_api.py (Phase 1) + test_zenovix_phase2.py (Phase 2). WS smoke test in /tmp/ws_test.py (uses websockets + requests). The Hub page assumes admin's KYC starts at 'pending' — after running tests once it will be 'verified' so hub-kyc-submit button hides (expected behaviour). Brute-force lockout test still fails (k8s replicas). WebSocket route is at /ws (not /api/ws) and is currently shadowed by CRA dev server.",
+  "rca of the issue": {
+    "bug": "WebSocket /ws unreachable from public URL; receives CRA hot-reload payload instead of backend handshake.",
+    "reproduction": "wss://<host>/ws (no auth) -> first message is {\"type\":\"hot\"}. wss://<host>/ws?token=<jwt> -> same. Expected: unauth closes with 4401, auth subscribes to user.<id> + platform.status.",
+    "likely_root_cause": "Kubernetes ingress routing rule: paths with prefix /api go to backend:8001, everything else (including /ws) goes to frontend:3000. CRA's WebpackDevServer also listens on /ws for HMR in preview/dev mode and answers first.",
+    "mitigation": "Move the websocket route to /api/ws by changing @router.websocket('/ws') to '/api/ws' OR mount the router with prefix='/api'. This places it on the backend side of the ingress rule. Alternative: add an explicit ingress path rule for /ws to backend service, but that conflicts with CRA HMR — prefixing under /api is the right move."
+  }
+}

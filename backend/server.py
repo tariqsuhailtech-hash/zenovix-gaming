@@ -31,6 +31,7 @@ from fastapi.responses import JSONResponse  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
+from app.admin_ext import FeatureFlagService  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import (  # noqa: E402
     close_db,
@@ -40,15 +41,25 @@ from app.db import (  # noqa: E402
     seed_demo_games,
     seed_demo_promotions,
 )
+from app.engine.engine import init_engine  # noqa: E402
+from app.ledger.ledger import ensure_house_wallet  # noqa: E402
+from app.payments import bootstrap_payments  # noqa: E402
 from app.routes import (  # noqa: E402
     admin,
+    admin_ext,
     auth,
+    engine,
     games,
     health,
+    ledger,
+    loyalty,
     notifications,
+    payments,
     promotions,
+    security_ext,
     users,
     wallet,
+    ws,
 )
 
 # ---------------------------------------------------------------------------
@@ -71,6 +82,10 @@ async def lifespan(app: FastAPI):
     await seed_admin(db)
     await seed_demo_games(db)
     await seed_demo_promotions(db)
+    await FeatureFlagService(db).bootstrap()
+    await ensure_house_wallet(db)
+    init_engine(db)
+    bootstrap_payments()
     logger.info(
         "Zenovix Core Platform v%s ready", settings.PLATFORM_VERSION
     )
@@ -100,6 +115,15 @@ api_router.include_router(games.router)
 api_router.include_router(promotions.router)
 api_router.include_router(notifications.router)
 api_router.include_router(admin.router)
+# --- Phase 2 routers ---
+api_router.include_router(ledger.router)
+api_router.include_router(engine.router)
+api_router.include_router(security_ext.router)
+api_router.include_router(payments.router)
+api_router.include_router(loyalty.router)
+api_router.include_router(admin_ext.router)
+# WebSocket (no /api prefix needed but kept consistent for ingress)
+api_router.include_router(ws.router)
 
 
 @api_router.get("/")
