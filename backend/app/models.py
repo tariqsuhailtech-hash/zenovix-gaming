@@ -10,6 +10,7 @@ from typing import Annotated, Any, Optional
 
 from bson import ObjectId
 from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
+from pydantic import AliasChoices
 
 
 def _coerce_object_id(value: Any) -> str:
@@ -30,7 +31,11 @@ def now_iso() -> str:
 # ---------------------------------------------------------------------------
 class BaseDocument(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
-    id: Optional[PyObjectId] = Field(default=None, alias="_id")
+    id: Optional[PyObjectId] = Field(
+        default=None,
+        validation_alias=AliasChoices("id", "_id"),
+        serialization_alias="id",
+    )
 
     @classmethod
     def from_mongo(cls, doc: dict | None):

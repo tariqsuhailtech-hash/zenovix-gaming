@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 2 retest of Zenovix Core Platform. Pydantic id serialization, Navigation auth-state sync, notifications-empty testid, and profile-save-toast testid are all FIXED and verified end-to-end. Brute-force lockout is STILL BROKEN at the infrastructure boundary: the public preview is fronted by k8s ingress with TWO backend replicas. The lockout identifier uses request.client.host which resolves to each backend pod's view of the immediate proxy IP (10.231.128.196 vs 10.231.128.208), so failed-login counts split across pods and never reach MAX_FAILED=5 per (ip,email) tuple. 29/30 pytest cases pass (only TestBruteForce.test_lockout_on_5th_failure fails). All frontend acceptance items pass.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/auth/login",
+        "issue": "Brute-force lockout never triggers in production-like environment. Code change (re-check lock after _record_failed) is correct in isolation, BUT identifier = f\"{request.client.host}:{email}\" splits the counter across the 2 backend replicas behind k8s ingress. Verified in MongoDB login_attempts: same email shows TWO docs, one per ingress source IP (10.231.128.196 count=2 and 10.231.128.208 count=3 after 5 attempts). Real client IP must come from X-Forwarded-For (set by ingress) OR lockout should be keyed by email only.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_zenovix_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix brute-force identifier to use real client IP from X-Forwarded-For (first IP in the list) — e.g., ip = (request.headers.get('x-forwarded-for') or request.client.host).split(',')[0].strip(). OR key the lockout by email-only (simpler and pod-independent).",
+    "Optional: also consider keying by email-only to defeat IP rotation attacks (a single client can already iterate emails)."
+  ],
+  "critical_code_review_comments": [
+    "auth.py:161 — request.client.host is the immediate TCP peer (ingress pod), NOT the real client. In multi-replica k8s, this both leaks ingress pod IPs and fragments rate-limit state across replicas. Use X-Forwarded-For.",
+    "auth.py:_public_user (line 68-80) duplicates serialization that BaseDocument already handles via AliasChoices/serialization_alias. UserPublic(**_public_user(user_doc)) is fine, but you could simplify by passing the raw doc directly through UserPublic.from_mongo to leverage the validation_alias path.",
+    "CORS_ORIGINS='*' with allow_credentials=True remains in .env — FastAPI/Starlette will silently drop credentials for wildcard origins. Already flagged iter 1.",
+    "audit_today uses isoformat string comparison ($gte) — fragile if a row ever lacks timezone suffix; prefer storing datetime objects.",
+    "login_attempts collection has no TTL index; failed-attempt docs accumulate forever. Add a TTL index on last_attempt with expireAfterSeconds=900."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_zenovix_api.py (TestBruteForce updated to assert 5th attempt=429; new TestIdSerialization class with 7 cases covering /auth/login, /auth/me, /auth/register, /games, /promotions, /admin/players, /admin/games — all asserting top-level 'id' present and '_id' absent)"
+  ],
+  "success_rate": {"backend": "97% (29/30)", "frontend": "100%"},
+  "test_credentials": "Super admin: admin@zenovix.com / ZenovixAdmin2026! — verified working.",
+  "seed_data_creation": "Tests create TEST_<hex>@zenovix-test.com users via /api/auth/register; no explicit cleanup, all prefixed for safe identification.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Re-run: pytest /app/backend/tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml. The only failing case is TestBruteForce.test_lockout_on_5th_failure due to k8s multi-pod identifier issue. After main agent switches identifier to X-Forwarded-For (or email-only), this test will pass. Frontend acceptance items confirmed: nav-user-menu (shows zenovix-admin for admin / TEST User for new user), nav-menu-admin (visible for admin, hidden for normal user), notifications-empty testid present, profile-save-toast renders 'Profile updated' on successful PATCH /users/me, logout clears cookies (/api/auth/me=401 after click).",
+  "rca of the issue": {
+    "bug": "Brute-force lockout never triggers in deployed environment despite correct application code.",
+    "reproduction": "1) curl POST /api/auth/login with same wrong email/password 5 times consecutively -> all 5 return 401 (expected: 5th = 429). 2) Inspect Mongo: db.login_attempts has TWO docs for the same email, each with the IP of a different ingress source pod (10.231.128.196 and 10.231.128.208). Counts split (e.g., 2 + 3) and neither reaches 5.",
+    "likely_root_cause": "auth.py uses ip = request.client.host (line 161). Behind k8s ingress with N backend replicas, this resolves to the upstream proxy/ingress pod IP visible to each backend pod, which varies across requests due to load balancing. Therefore the (ip,email) identifier varies and the per-identifier counter never accumulates the required 5 failures on a single tuple.",
+    "mitigation": "Replace `ip = request.client.host if request.client else 'unknown'` with `ip = (request.headers.get('x-forwarded-for','').split(',')[0].strip() or (request.client.host if request.client else 'unknown'))`. Alternatively (simpler, pod-independent): make the lockout identifier the lowercased email only — that already protects the account; combine with a separate global IP throttle if needed."
+  }
+}

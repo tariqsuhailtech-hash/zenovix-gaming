@@ -52,7 +52,7 @@ export default function Notifications() {
 
             <div className="page-container py-8">
                 {items.length === 0 ? (
-                    <div className="text-center py-20">
+                    <div className="text-center py-20" data-testid="notifications-empty">
                         <Bell size={40} className="text-zenmuted mx-auto mb-3" />
                         <p className="text-zenmuted">You're all caught up.</p>
                     </div>

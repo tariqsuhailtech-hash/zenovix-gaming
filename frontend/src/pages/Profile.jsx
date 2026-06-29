@@ -82,7 +82,11 @@ export default function Profile() {
                                     Personal Information
                                 </h2>
                                 {savedMsg && (
-                                    <div className="bg-zengreen/10 border border-zengreen/30 text-zengreen text-sm rounded-md p-3">
+                                    <div
+                                        data-testid="profile-save-toast"
+                                        role="status"
+                                        className="bg-zengreen/10 border border-zengreen/30 text-zengreen text-sm rounded-md p-3"
+                                    >
                                         {savedMsg}
                                     </div>
                                 )}

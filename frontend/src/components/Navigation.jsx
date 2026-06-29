@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, Wallet, Crown, LogOut, LayoutDashboard, Shield } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
 
 const navLinks = [
     { label: "Games", path: "/games" },
@@ -14,6 +15,7 @@ export default function Navigation() {
     const [scrolled, setScrolled] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [userMenu, setUserMenu] = useState(false);
+    const [balance, setBalance] = useState(0);
     const location = useLocation();
     const navigate = useNavigate();
     const { user, logout } = useAuth();
@@ -23,6 +25,14 @@ export default function Navigation() {
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
+
+    useEffect(() => {
+        if (user && user.id) {
+            api.get("/wallet")
+                .then((r) => setBalance(r.data.primary_balance ?? 0))
+                .catch(() => {});
+        }
+    }, [user]);
 
     useEffect(() => {
         setMobileOpen(false);
@@ -91,7 +101,7 @@ export default function Navigation() {
                         >
                             <Wallet size={16} className="text-amber" />
                             <span className="font-mono text-sm text-amber">
-                                ${"0.00"}
+                                ${balance.toFixed(2)}
                             </span>
                         </Link>
                     )}

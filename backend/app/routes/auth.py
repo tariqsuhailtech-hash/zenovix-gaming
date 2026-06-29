@@ -4,6 +4,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timedelta, timezone
 
+import jwt
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -169,6 +170,12 @@ async def login(
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(payload.password, user["password_hash"]):
         await _record_failed(db, identifier)
+        # Re-check lock immediately so the 5th failure already triggers lockout
+        if await _is_locked(db, identifier):
+            raise HTTPException(
+                status_code=429,
+                detail="Too many failed attempts. Try again in 15 minutes.",
+            )
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     if user.get("status") != "active":
@@ -235,7 +242,7 @@ async def refresh(request: Request, response: Response, db=Depends(get_db)):
             path="/",
         )
         return {"ok": True}
-    except Exception:
+    except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
 

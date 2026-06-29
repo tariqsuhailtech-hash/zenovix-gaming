@@ -283,18 +283,79 @@ class TestAdminRBAC:
 # Brute force lockout
 # ---------------------------------------------------------------------------
 class TestBruteForce:
-    def test_lockout_after_5_failures(self, session):
-        # Use a unique email so we don't poison other tests' tuple
+    def test_lockout_on_5th_failure(self, session):
+        """5 failed attempts: 1-4 must be 401, the 5th attempt itself must be 429."""
         email = f"TEST_bf_{uuid.uuid4().hex[:6]}@zenovix-test.com"
+        statuses = []
         for _ in range(5):
             r = session.post(
                 f"{API}/auth/login",
                 json={"email": email, "password": "WrongPass!1"},
             )
-            assert r.status_code == 401
-        # 6th attempt should be locked
-        r = session.post(
+            statuses.append(r.status_code)
+        assert statuses[:4] == [401, 401, 401, 401], f"Expected 4x401 first, got {statuses}"
+        assert statuses[4] == 429, f"5th attempt should be 429, got {statuses}"
+        # Continued attempts must remain locked
+        r2 = session.post(
             f"{API}/auth/login",
             json={"email": email, "password": "WrongPass!1"},
         )
-        assert r.status_code == 429, r.text
+        assert r2.status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# Pydantic id serialization — must be `id`, never `_id`
+# ---------------------------------------------------------------------------
+class TestIdSerialization:
+    def test_login_returns_top_level_id(self, session):
+        r = session.post(
+            f"{API}/auth/login",
+            json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert "id" in body and isinstance(body["id"], str) and len(body["id"]) > 0
+        assert "_id" not in body
+
+    def test_me_returns_top_level_id(self, admin_session):
+        r = admin_session.get(f"{API}/auth/me")
+        assert r.status_code == 200
+        body = r.json()
+        assert "id" in body and isinstance(body["id"], str)
+        assert "_id" not in body
+
+    def test_register_returns_top_level_id(self, session):
+        r = session.post(f"{API}/auth/register", json=_unique_user())
+        assert r.status_code == 201
+        body = r.json()
+        assert "id" in body and isinstance(body["id"], str)
+        assert "_id" not in body
+
+    def test_games_items_have_id_no_underscore(self, session):
+        r = session.get(f"{API}/games")
+        assert r.status_code == 200
+        for g in r.json()["items"][:5]:
+            assert "id" in g and isinstance(g["id"], str)
+            assert "_id" not in g
+
+    def test_promotions_items_have_id_no_underscore(self, session):
+        r = session.get(f"{API}/promotions")
+        assert r.status_code == 200
+        for p in r.json()["items"][:5]:
+            assert "id" in p and isinstance(p["id"], str)
+            assert "_id" not in p
+
+    def test_admin_players_items_have_id_no_underscore(self, admin_session):
+        r = admin_session.get(f"{API}/admin/players")
+        assert r.status_code == 200
+        for u in r.json()["items"][:5]:
+            assert "id" in u and isinstance(u["id"], str)
+            assert "_id" not in u
+            assert "password_hash" not in u
+
+    def test_admin_games_items_have_id_no_underscore(self, admin_session):
+        r = admin_session.get(f"{API}/admin/games")
+        assert r.status_code == 200
+        for g in r.json()["items"][:5]:
+            assert "id" in g and isinstance(g["id"], str)
+            assert "_id" not in g
